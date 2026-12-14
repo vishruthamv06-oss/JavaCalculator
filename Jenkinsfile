@@ -1,29 +1,44 @@
-
 pipeline {
     agent any
+
+    tools {
+        jdk 'JDK 25'
+        maven 'Maven'
+    }
 
     stages {
         stage('SCM Synchronization') {
             steps {
-                echo 'Pulling latest code from GitHub'
+                echo 'Fetching source code from GitHub'
                 checkout scm
             }
         }
 
         stage('Static Verification') {
             steps {
+                echo 'Validating Maven project'
                 bat 'mvn validate'
             }
         }
+        
 
         stage('Compilation & Automated Testing') {
             steps {
+                echo 'Compiling and executing JUnit tests'
                 bat 'mvn clean package'
             }
-
             post {
                 always {
-                    junit '**/target/surefire-reports/*.xml'
+                   junit testResults: '**/target/surefire-reports/*.xml', allowEmptyResults: true
+                }
+            }
+        }
+
+        stage('SonarQube Analysis') {
+            steps {
+                echo 'Starting SonarQube analysis'
+                withSonarQubeEnv('SonarQube-Local') {
+                    bat 'mvn sonar:sonar'
                 }
             }
         }
@@ -31,11 +46,10 @@ pipeline {
 
     post {
         success {
-            echo 'CI Pipeline completed successfully!'
+            echo 'Build and SonarQube analysis completed!'
         }
-
         failure {
-            echo 'Pipeline failed! Check Console Output.'
+            echo 'Pipeline failed. Check Console Output.'
         }
     }
 }
